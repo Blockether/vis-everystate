@@ -170,6 +170,94 @@ def test_conformance_accepts_the_good_run_and_names_the_bad_line():
     assert t.conform(d / "Pickup.tla", rows).conforms
 
 
+SHAPES = """---- MODULE Shapes ----
+EXTENDS Naturals
+CONSTANTS a, b
+VARIABLES s, q, f, g, m, r
+vars == <<s, q, f, g, m, r>>
+Init == /\\ s = {1, 2, 3} /\\ q = <<"x", "y">> /\\ f = [k \\in {a, b} |-> k = a]
+        /\\ g = [i \\in {0, 5} |-> i * 10] /\\ m = a /\\ r = [n |-> 1, ok |-> TRUE]
+Next == UNCHANGED vars
+====
+"""
+SHAPES_CFG = "INIT Init\nNEXT Next\nCONSTANTS\n  a = a\n  b = b\n"
+SHAPE = {"s": [1, 2, 3], "q": ["x", "y"], "f": {"a": True, "b": False}, "g": {"0": 0, "5": 50}}
+SHAPE |= {"m": "a", "r": {"n": 1, "ok": True}}
+
+
+@pytest.mark.parametrize(
+    "change, conforms",
+    [
+        ({"s": [3, 1, 2]}, True),  # a set is an array in any order
+        ({"s": [1, 2]}, False),  # ... of the same size
+        ({"s": [1, 1, 2, 3]}, False),
+        ({"q": ["y", "x"]}, False),  # a sequence is an array in order
+        ({"q": {"1": "x", "2": "y"}}, True),  # ... or an object keyed 1, 2, ..
+        ({"f": {"a": True}}, False),  # a function object gives every key
+        ({"f": {"a": True, "...": 0}}, True),  # ... unless it has "..."
+        ({"g": {"5": 50, "0": 0}}, True),  # integer keys are written as strings
+        ({"g": [0, 50]}, False),
+        ({"m": "b"}, False),  # a model value is its name
+        ({"r": {"ok": True}}, False),  # a record object gives every field
+        ({"r": {"ok": True, "...": 0}}, True),
+        ({"r": {"n": 1.0, "ok": True}}, True),  # 1.0 is the integer 1
+        ({"r": {"n": 1.5, "ok": True}}, False),
+        ({"r": {"n": 1, "ok": 1}}, False),  # 1 is not TRUE
+        ({"m": None}, False),  # null matches nothing
+        ({"s": "omit"}, True),  # a variable left out can have any value
+    ],
+)
+def test_json_values_match_tla_values_as_the_skill_says(tmp_path, change, conforms):
+    spec = tmp_path / "Shapes.tla"
+    spec.write_text(SHAPES)
+    (tmp_path / "Shapes.cfg").write_text(SHAPES_CFG)
+    state = {k: v for k, v in (SHAPE | change).items() if v != "omit"}
+    assert t.conform(spec, [{"state": state}]).status == ("conforms" if conforms else "mismatch")
+
+
+def skill_snippet(language):
+    text = (Path(__file__).parents[1] / "skills/formal-verification/SKILL.md").read_text()
+    section = text.split("## Record a run")[1]
+    return section.split(f"```{language}\n")[1].split("```")[0]
+
+
+def test_a_trace_from_the_skill_python_logger_conforms(tmp_path, monkeypatch):
+    jsonschema = pytest.importorskip("jsonschema")
+    d = ROOT / "conformance"
+    schema = jsonschema.Draft202012Validator(json.loads((d / "trace.schema.json").read_text()))
+    scope = {}
+    exec(skill_snippet("python"), scope)
+    observe = scope["observe"]
+    observe(None, phase="ready", verified=False)  # TLA_TRACE unset: nothing is written
+    for name, steps in {
+        "ok": [("Verify", "ready", True), ("Release", "released", True)],
+        "bypass": [("Release", "released", False)],
+    }.items():
+        trace = tmp_path / f"{name}.jsonl"
+        monkeypatch.setenv("TLA_TRACE", str(trace))
+        observe(None, phase="ready", verified=False)
+        for action, phase, verified in steps:
+            observe(action, phase=phase, verified=verified)
+        rows = [json.loads(x) for x in trace.read_text().splitlines()]
+        assert all(schema.is_valid(x) for x in rows)
+        result = t.conform(d / "Pickup.tla", trace)
+        assert result.conforms is (name == "ok")
+    assert result.failed_line == 2
+    assert not list(Path.cwd().glob("*.jsonl"))
+
+
+def test_merged_writers_and_unlogged_steps(tmp_path):
+    d = ROOT / "conformance"
+    clerk = [{"seq": 1, "state": {"phase": "ready", "verified": False}}]
+    clerk += [{"seq": 3, "action": "Release", "state": {"phase": "released"}}]
+    scanner = [{"seq": 2, "action": "Verify", "state": {"verified": True}}]
+    merged = sorted(clerk + scanner, key=lambda x: x["seq"])
+    assert t.conform(d / "Pickup.tla", merged).conforms
+    assert not t.conform(d / "Pickup.tla", clerk + scanner).conforms
+    assert not t.conform(d / "Pickup.tla", clerk).conforms
+    assert t.conform(d / "Pickup.tla", clerk, hidden=1).conforms
+
+
 def test_example_copies_files_and_never_overwrites(tmp_path):
     written = t.example("retry", tmp_path / "m")
     assert sorted(Path(p).name for p in written) == ["Charge.cfg", "Charge.tla", "ChargeBroken.cfg"]

@@ -110,7 +110,7 @@ await tla.check("models/liveness/Dispatch.tla", config="models/liveness/Dispatch
 
 ### Recorded runs (`conformance`)
 
-Record the initial state, then one JSON line per step where the change takes effect. Use the model action name and the state values **after** the step. Include the variables that the promise uses; omitted variables remain unconstrained.
+Record the initial state, then one JSON line per step where the change takes effect. Use the model action name and the state values **after** the step. Include the variables that the promise uses; omitted variables remain unconstrained. [Record a run](#record-a-run) gives the format and a logger for each language.
 
 ```python
 await tla.example("conformance", "models/conformance")
@@ -121,6 +121,127 @@ await tla.conform("models/conformance/Pickup.tla", "models/conformance/pickup-by
 ```
 
 The first trace conforms. The second fails at line 2 because `Release` is not enabled. Keep the observations in the order the steps took effect. On a mismatch, check the code, the log, and the model before you change any of them.
+
+## Record a run
+
+A trace is JSON Lines: one observation on each line. `trace.schema.json` in the `conformance` example is the JSON Schema of one line.
+
+| Key | Value |
+| --- | --- |
+| `action` | The name of the model action that occurred. Leave it out to let any action match. |
+| `params` | The arguments of that action: an array in parameter order, or an object by parameter name. It needs `action`. |
+| `state` | Model variables and their values **after** the step. A variable that you leave out can have any value. |
+
+The first line gives the initial state. If it names an action, the initial state is not logged. Every later line is one step. The checker ignores other keys, such as `seq` or `time`, and lines without `action` and `state`.
+
+The model value decides how a JSON value is read:
+
+| Model value | JSON |
+| --- | --- |
+| Boolean, integer, string | `true`, `1` (also `1.0`), `"text"` |
+| Model value | its name: `"a"` |
+| Sequence | an array in order, or `{"1": .., "2": ..}` |
+| Set | an array of the same size, in any order |
+| Record | an object with all fields |
+| Function with string, model value or integer keys | an object with all keys, written as strings: `{"0": 0, "5": 50}` |
+
+Add `"...": 0` to a record or function object to let the other keys have any value. `null` and `1.5` match no value.
+
+Call `observe` where the step takes effect, after the change, with the model's action name and variable names. It writes only when `TLA_TRACE` names a file, so it costs nothing in production. Each snippet appends one JSON line and writes sets as arrays.
+
+Python:
+
+```python
+import json, os
+
+def observe(action=None, **state):
+    if path := os.environ.get("TLA_TRACE"):
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"action": action, "state": state}, default=list) + "\n")
+```
+
+TypeScript or JavaScript (Node.js):
+
+```ts
+import { appendFileSync } from "node:fs";
+
+export function observe(action: string | null, state: Record<string, unknown>) {
+  const path = process.env.TLA_TRACE;
+  const sets = (_: string, v: unknown) => (v instanceof Set ? [...v] : v);
+  if (path) appendFileSync(path, JSON.stringify({ action, state }, sets) + "\n");
+}
+```
+
+Clojure (`org.clojure/data.json`; keywords become strings):
+
+```clojure
+(require '[clojure.data.json :as json])
+
+(defn observe [action state]
+  (when-let [path (System/getenv "TLA_TRACE")]
+    (spit path (str (json/write-str {:action action :state state}) "\n") :append true)))
+```
+
+Go:
+
+```go
+func Observe(action string, state map[string]any) {
+	path := os.Getenv("TLA_TRACE")
+	if path == "" {
+		return
+	}
+	o := map[string]any{"state": state}
+	if action != "" {
+		o["action"] = action
+	}
+	line, _ := json.Marshal(o)
+	if f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+		defer f.Close()
+		f.Write(append(line, '\n'))
+	}
+}
+```
+
+Rust (`serde_json`):
+
+```rust
+use std::io::Write;
+
+pub fn observe(action: Option<&str>, state: serde_json::Value) {
+    let Ok(path) = std::env::var("TLA_TRACE") else { return };
+    let line = serde_json::json!({ "action": action, "state": state });
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{line}");
+    }
+}
+```
+
+Java (Jackson):
+
+```java
+static final ObjectMapper JSON = new ObjectMapper();
+
+static void observe(String action, Map<String, Object> state) throws IOException {
+    String path = System.getenv("TLA_TRACE");
+    if (path == null) return;
+    Map<String, Object> o = new HashMap<>();
+    o.put("action", action);
+    o.put("state", state);
+    Files.writeString(Path.of(path), JSON.writeValueAsString(o) + "\n",
+        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+}
+```
+
+For the `Pickup` example, the calls are `observe(None, phase="ready", verified=False)`, `observe("Verify", phase="ready", verified=True)` and `observe("Release", phase="released", verified=True)`. Run the test with `TLA_TRACE=run.jsonl`, then call `await tla.conform("Pickup.tla", "run.jsonl")`.
+
+### Many threads or processes
+
+The checker reads the lines in file order, so that order must be the order in which the steps took effect.
+
+- **One writer.** Call `observe` inside the same lock or transaction that makes the step take effect. Then the file order is the effect order.
+- **Many writers.** Give each line a `"seq"` from one source of order that the steps share, such as a database sequence or the commit order. Each process writes its own file. Sort all lines by `seq` before `tla.conform`. Timestamps from different machines do not give a reliable order.
+- **Partial views.** A process that does not know a variable leaves it out of `state`.
+- **Unlogged steps.** If some steps do not write a line, call `tla.conform(spec, trace, hidden=N)`. Up to `N` unlogged steps can then occur before each line. A larger `N` searches more states and accepts more runs.
 
 ## Limits
 

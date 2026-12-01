@@ -97,6 +97,11 @@ The extension ships the `formal-verification` skill. It teaches the agent one me
 promise, model the steps that can interleave, set small bounds, check, retell the failure, make
 the mutant fail, and report the bounds and assumptions. Vis loads it with the extension.
 
+To compare a real run with a model, the skill gives a short `observe` logger for Python,
+TypeScript, Clojure, Go, Rust and Java. Each one appends a JSON line only when `TLA_TRACE`
+names a file. It also shows how to merge the logs of several processes. The trace format is
+in [`trace.schema.json`](src/vis_everystate/lanes/conformance/trace.schema.json).
+
 ## Correctness and speed
 
 We cross-checked everystate against TLC 2.19, the reference TLA+ model checker, on 81

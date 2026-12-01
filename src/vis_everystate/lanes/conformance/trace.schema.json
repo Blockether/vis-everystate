@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Blockether/vis-everystate/blob/main/src/vis_everystate/lanes/conformance/trace.schema.json",
+  "title": "One observation of a recorded run",
+  "description": "A trace is JSON Lines with one observation for each line, or one JSON array of observations. The first observation gives the initial state. If it names an action, the initial state is not logged. Each later observation is one step of the model. Write it where the change takes effect, with the values after the step. tla.conform ignores an observation that has no action and no state, and it ignores other keys, such as seq or time.",
+  "type": "object",
+  "properties": {
+    "action": {
+      "description": "The name of the model action that occurred. Leave it out or write null if any action can match.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "params": {
+      "description": "The arguments of the action: an array in parameter order, or an object keyed by parameter name. It needs an action.",
+      "type": [
+        "array",
+        "object",
+        "null"
+      ]
+    },
+    "state": {
+      "description": "The values of some or all model variables after the step. A variable that you leave out can have any value.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/value"
+      }
+    }
+  },
+  "dependentSchemas": {
+    "params": {
+      "required": [
+        "action"
+      ],
+      "properties": {
+        "action": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "value": {
+      "description": "The model value decides how JSON is read. Boolean: true or false. Integer: a number with an integral value (1.0 is 1). String or model value: its name as a string. Sequence: an array in order, or an object with keys \"1\", \"2\", and so on. Set: an array of the same size, in any order. Record, or a function with string, model value or integer keys: an object with all keys. The key \"...\" lets other keys have any value. null and fractional numbers match no value.",
+      "type": [
+        "boolean",
+        "integer",
+        "number",
+        "string",
+        "array",
+        "object"
+      ]
+    }
+  }
+}
