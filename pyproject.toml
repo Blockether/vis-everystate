@@ -1,16 +1,16 @@
 [project]
 name = "vis-everystate"
-version = "0.2.2"
+version = "0.2.3"
 description = "Check TLA+ designs in process: verdicts, step-by-step stories, Mermaid state diagrams, trace conformance."
 keywords = ["verification"]
 requires-python = ">=3.12"
 dependencies = [
   "vis-agent>=0.8.0",
   # Prebuilt wheels of the everystate Python binding (Blockether/everystate, python/). No Intel Mac wheel.
-  "everystate @ https://github.com/Blockether/everystate/releases/download/python-v0.4.8/everystate-0.4.8-cp310-abi3-macosx_11_0_arm64.whl ; sys_platform == 'darwin' and platform_machine == 'arm64'",
-  "everystate @ https://github.com/Blockether/everystate/releases/download/python-v0.4.8/everystate-0.4.8-cp310-abi3-manylinux_2_35_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'",
-  "everystate @ https://github.com/Blockether/everystate/releases/download/python-v0.4.8/everystate-0.4.8-cp310-abi3-manylinux_2_35_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64'",
-  "everystate @ https://github.com/Blockether/everystate/releases/download/python-v0.4.8/everystate-0.4.8-cp310-abi3-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64'",
+  "everystate @ https://github.com/Blockether/everystate/releases/download/python-v0.4.9/everystate-0.4.9-cp310-abi3-macosx_11_0_arm64.whl ; sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "everystate @ https://github.com/Blockether/everystate/releases/download/python-v0.4.9/everystate-0.4.9-cp310-abi3-manylinux_2_35_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "everystate @ https://github.com/Blockether/everystate/releases/download/python-v0.4.9/everystate-0.4.9-cp310-abi3-manylinux_2_35_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64'",
+  "everystate @ https://github.com/Blockether/everystate/releases/download/python-v0.4.9/everystate-0.4.9-cp310-abi3-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64'",
 ]
 
 [tool.vis]
