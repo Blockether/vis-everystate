@@ -1,4 +1,4 @@
-"""Tests: every lane through the core API and through the loaded Vis extension."""
+"""Tests: the skill's example and each tool, through the core API and the loaded extension."""
 
 import importlib.util
 import json
@@ -11,9 +11,6 @@ from blockether.vis._declare import discover
 from blockether.vis._records import callback_result
 
 import vis_everystate as t
-
-LANES = t.lanes().lanes
-ROOT = t.LANES_DIR
 
 PLUSCAL = """---- MODULE Inc ----
 EXTENDS Naturals
@@ -29,69 +26,80 @@ end algorithm; *)
 """
 
 
-def files(lane):
-    d = ROOT / lane.example["dir"]
-    return d / lane.example["spec"], d / lane.example["pass"], d / lane.example["fail"]
+SKILL = (Path(__file__).parents[1] / "skills/formal-verification/SKILL.md").read_text(
+    encoding="utf-8"
+)
+SCHEMA = Path(t.__file__).parent / "trace.schema.json"
 
 
-def test_the_matrix_has_every_lane_once_with_its_example():
-    ids = [x.id for x in LANES]
-    assert ids == [
-        "retry",
-        "race",
-        "lease",
-        "queue",
-        "workflow",
-        "agreement",
-        "liveness",
-        "conformance",
-    ]
-    for lane in LANES:
-        assert lane.signals and lane.promise and lane.see_it_fail
-        for f in files(lane):
-            assert f.is_file(), f
-        assert lane.example["expect"]["property"] in "".join(lane.properties)
+def blocks(language):
+    """The fenced code blocks of one language in the skill, in order."""
+    return [x.split("```")[0] for x in SKILL.split(f"```{language}\n")[1:]]
 
 
-@pytest.mark.parametrize("lane", LANES, ids=lambda x: x.id)
-def test_each_lane_passes_and_its_mutant_breaks_the_named_promise(lane):
-    spec, good, bad = files(lane)
-    ok = t.check(spec, good)
-    assert ok.passed and ok.exhaustive and not ok.vacuous, ok
-    assert ok.headline.startswith("PASSED") and ok.distinct > 0
-    broken = t.check(spec, bad)
-    expect = lane.example["expect"]
-    assert (broken.passed, broken.status, broken.property) == (
-        False,
-        expect["status"],
-        expect["property"],
-    )
-    assert broken.headline.startswith("FAILED") and expect["property"] in broken.headline
-    assert len(broken.story) >= len(broken.trace) and broken.story[0].startswith("1. Start:")
-    assert broken.mermaid and broken.mermaid.startswith("stateDiagram-v2")
+COUNTER, FIX = blocks("tla")
+COUNTER_CFG = blocks("cfg")[0]
 
 
-def test_the_default_config_is_the_cfg_with_the_same_name():
-    spec, good, _ = files(LANES[0])
-    assert t.check(spec).distinct == t.check(spec, good).distinct
+def fixed(text):
+    """The counter with the skill's fix: one atomic action in place of Read, Write and Next."""
+    start = text.index("\\* worker.increment(), line 1")
+    finished = text.index("Finished ==")
+    done = text.index("Next ==")
+    return text[:start] + text[finished:done] + FIX + text[text.index("\n", done) + 1 :]
 
 
-def test_the_story_names_each_step_and_only_what_changed():
-    lane = next(x for x in LANES if x.id == "retry")
-    spec, _, bad = files(lane)
-    v = t.check(spec, bad)
+@pytest.fixture
+def counter(tmp_path):
+    (tmp_path / "Counter.tla").write_text(COUNTER)
+    (tmp_path / "Counter.cfg").write_text(COUNTER_CFG)
+    (tmp_path / "fix").mkdir()
+    (tmp_path / "fix/Counter.tla").write_text(fixed(COUNTER))
+    (tmp_path / "fix/Counter.cfg").write_text(COUNTER_CFG)
+    return tmp_path / "Counter.tla", tmp_path / "fix/Counter.tla"
+
+
+def test_the_skill_example_fails_as_the_skill_says_and_its_fix_passes(counter):
+    split, atomic = counter
+    v = t.check(split)
+    assert (v.status, v.property) == ("invariant", "NoLostUpdate")
+    assert v.headline.startswith("FAILED: invariant NoLostUpdate is violated after 4 steps")
+    shown = [x.split(":")[0] for x in blocks("text")[0].splitlines()[2:]]
+    assert [x.split(":")[0] for x in v.story[1:]] == shown
+    assert t.check(atomic).passed
+
+
+def test_the_default_config_is_the_cfg_with_the_same_name(counter):
+    split, _ = counter
+    assert t.check(split).distinct == t.check(split, COUNTER_CFG).distinct
+
+
+def test_the_story_names_each_step_and_only_what_changed(counter):
+    v = t.check(counter[0])
     assert len(v.story) == len(v.trace)
     for line, step in zip(v.story[1:], v.trace[1:]):
         assert line.split(". ", 1)[1].startswith(step["action"] + ":")
-    assert "charges 1 → 2" in v.story[-1]
+    assert v.story[3].endswith("count 0 → 1") and "count" not in v.story[4]
     assert str(v).splitlines()[0] == v.headline
 
 
-def test_a_liveness_counterexample_says_how_it_repeats():
-    lane = next(x for x in LANES if x.id == "liveness")
-    spec, _, bad = files(lane)
-    v = t.check(spec, bad)
-    assert v.status == "liveness" and v.story[-1].startswith("↺")
+def test_workers_give_the_same_answer(counter):
+    cfg = COUNTER_CFG.replace("{w1, w2}", "{w1, w2, w3}")
+    split, atomic = counter
+    assert t.check(atomic, cfg, workers=1).distinct == t.check(atomic, cfg, workers=4).distinct
+    assert t.check(split, cfg, workers=1).property == t.check(split, cfg, workers=4).property
+
+
+def test_trace_values_are_plain_data(counter):
+    json.dumps(t.check(counter[0]).trace)
+    assert t._data(frozenset({3, 1})) == [1, 3] and t._data((1, "a")) == [1, "a"]
+
+
+def test_diagram_draws_every_state_and_groups_by_variables(counter):
+    d = t.diagram(counter[1])
+    assert d.complete and d.states == 4 and "Increment(w1)" in d.mermaid
+    grouped = t.diagram(counter[1], variables=["count"])
+    assert "4 states to 3 groups" in grouped.mermaid
 
 
 def test_a_liveness_loop_names_the_step_that_closes_it(tmp_path):
@@ -108,6 +116,38 @@ def test_a_liveness_loop_names_the_step_that_closes_it(tmp_path):
     v = t.check(spec, "SPECIFICATION Spec\nPROPERTY Delivered\n", deadlock=False)
     assert (v.status, v.property) == ("liveness", "Delivered")
     assert v.story[-1] == "↺ Wake: back to step 1: this cycle can repeat forever."
+
+
+def test_a_quantified_liveness_property_is_named_and_fairness_on_the_step_fixes_it(tmp_path):
+    spec = tmp_path / "Jobs.tla"
+    spec.write_text(
+        "---- MODULE Jobs ----\nEXTENDS Naturals\nCONSTANT Jobs\nVARIABLES state, beat\nvars == <<state, beat>>\n"
+        'Init == state = [j \\in Jobs |-> "pending"] /\\ beat = 0\n'
+        'Dispatch(j) == state[j] = "pending" /\\ state\' = [state EXCEPT ![j] = "done"] /\\ UNCHANGED beat\n'
+        "Housekeeping == beat' = 1 - beat /\\ UNCHANGED state\n"
+        "Next == Housekeeping \\/ \\E j \\in Jobs : Dispatch(j)\n"
+        "Unfair == Init /\\ [][Next]_vars\n"
+        "NextFair == Unfair /\\ WF_vars(Next)\n"
+        "StepFair == Unfair /\\ \\A j \\in Jobs : WF_vars(Dispatch(j))\n"
+        'Finishes == \\A j \\in Jobs : <>(state[j] = "done")\n====\n'
+    )
+    cfg = "SPECIFICATION {}\nCONSTANT Jobs = {{j1, j2}}\nPROPERTY Finishes\n"
+    for name in ("Unfair", "NextFair"):
+        v = t.check(spec, cfg.format(name), deadlock=False)
+        assert (v.status, v.property) == ("liveness", "Finishes"), name
+        assert v.headline.startswith("FAILED: liveness property Finishes is violated")
+    assert t.check(spec, cfg.format("StepFair"), deadlock=False).passed
+
+
+def test_a_liveness_failure_of_several_properties_has_a_plain_headline(tmp_path):
+    spec = tmp_path / "Two.tla"
+    spec.write_text(
+        "---- MODULE Two ----\nVARIABLE x\nInit == x = 0\nSpec == Init /\\ [][UNCHANGED x]_x\n"
+        "A == <>(x = 1)\nB == <>(x = 2)\n====\n"
+    )
+    v = t.check(spec, "SPECIFICATION Spec\nPROPERTY A\nPROPERTY B\n", deadlock=False)
+    assert v.status == "liveness" and v.property is None
+    assert v.headline.startswith("FAILED: liveness property is violated (")
 
 
 def test_inline_config_text_and_a_broken_model_give_a_readable_verdict(tmp_path):
@@ -135,39 +175,6 @@ def test_deadlock_is_reported_and_can_be_turned_off(tmp_path):
     cfg = "INIT Init\nNEXT Next\n"
     assert t.check(spec, cfg).status == "deadlock"
     assert t.check(spec, cfg, deadlock=False).passed
-
-
-def test_workers_give_the_same_answer():
-    lane = next(x for x in LANES if x.id == "agreement")
-    spec, good, bad = files(lane)
-    assert t.check(spec, good, workers=1).distinct == t.check(spec, good, workers=4).distinct
-    assert t.check(spec, bad, workers=1).property == t.check(spec, bad, workers=4).property
-
-
-def test_trace_values_are_plain_data():
-    lane = next(x for x in LANES if x.id == "race")
-    spec, _, bad = files(lane)
-    v = t.check(spec, bad)
-    json.dumps(v.trace)
-    assert t._data(frozenset({3, 1})) == [1, 3] and t._data((1, "a")) == [1, "a"]
-
-
-def test_diagram_draws_the_workflow_and_groups_by_variables():
-    lane = next(x for x in LANES if x.id == "workflow")
-    spec, _, _ = files(lane)
-    d = t.diagram(spec)
-    assert d.complete and d.states == 5 and "Approve" in d.mermaid and "Pay" in d.mermaid
-    grouped = t.diagram(spec, variables=["phase"])
-    assert grouped.mermaid.startswith("stateDiagram-v2")
-
-
-def test_conformance_accepts_the_good_run_and_names_the_bad_line():
-    d = ROOT / "conformance"
-    assert t.conform(d / "Pickup.tla", d / "pickup-ok.jsonl").conforms
-    bad = t.conform(d / "Pickup.tla", d / "pickup-bypass.jsonl")
-    assert not bad.conforms and bad.failed_line == 2
-    rows = [json.loads(x) for x in (d / "pickup-ok.jsonl").read_text().splitlines() if x.strip()]
-    assert t.conform(d / "Pickup.tla", rows).conforms
 
 
 SHAPES = """---- MODULE Shapes ----
@@ -216,59 +223,44 @@ def test_json_values_match_tla_values_as_the_skill_says(tmp_path, change, confor
     assert t.conform(spec, [{"state": state}]).status == ("conforms" if conforms else "mismatch")
 
 
-def skill_snippet(language):
-    text = (Path(__file__).parents[1] / "skills/formal-verification/SKILL.md").read_text(
-        encoding="utf-8"
-    )
-    section = text.split("## Record a run")[1]
-    return section.split(f"```{language}\n")[1].split("```")[0]
-
-
-def test_a_trace_from_the_skill_python_logger_conforms(tmp_path, monkeypatch):
+def test_a_trace_from_the_skill_python_logger_conforms(counter, tmp_path, monkeypatch):
     jsonschema = pytest.importorskip("jsonschema")
-    d = ROOT / "conformance"
-    schema_text = (d / "trace.schema.json").read_text(encoding="utf-8")
-    schema = jsonschema.Draft202012Validator(json.loads(schema_text))
+    schema = jsonschema.Draft202012Validator(json.loads(SCHEMA.read_text(encoding="utf-8")))
     scope = {}
-    exec(skill_snippet("python"), scope)
+    exec(blocks("python")[0], scope)
     observe = scope["observe"]
-    observe(None, phase="ready", verified=False)  # TLA_TRACE unset: nothing is written
-    for name, steps in {
-        "ok": [("Verify", "ready", True), ("Release", "released", True)],
-        "bypass": [("Release", "released", False)],
-    }.items():
+    observe(None, count=0)  # TLA_TRACE unset: nothing is written
+    runs = {
+        "ok": [("w1", 1), ("w2", 2)],
+        "lost": [("w1", 1), ("w2", 1)],
+        "twice": [("w1", 1), ("w1", 2)],
+    }
+    results = {}
+    for name, steps in runs.items():
         trace = tmp_path / f"{name}.jsonl"
         monkeypatch.setenv("TLA_TRACE", str(trace))
-        observe(None, phase="ready", verified=False)
-        for action, phase, verified in steps:
-            observe(action, phase=phase, verified=verified)
+        observe(None, count=0)
+        for worker, count in steps:
+            observe("Increment", [worker], count=count)
         rows = [json.loads(x) for x in trace.read_text(encoding="utf-8").splitlines()]
         assert all(schema.is_valid(x) for x in rows)
-        result = t.conform(d / "Pickup.tla", trace)
-        assert result.conforms is (name == "ok")
-    assert result.failed_line == 2
+        results[name] = t.conform(counter[1], trace)
+    assert results["ok"].conforms
+    assert not results["lost"].conforms and results["lost"].failed_line == 3
+    assert not results["twice"].conforms and results["twice"].failed_line == 3
     assert not list(Path.cwd().glob("*.jsonl"))
 
 
-def test_merged_writers_and_unlogged_steps(tmp_path):
-    d = ROOT / "conformance"
-    clerk = [{"seq": 1, "state": {"phase": "ready", "verified": False}}]
-    clerk += [{"seq": 3, "action": "Release", "state": {"phase": "released"}}]
-    scanner = [{"seq": 2, "action": "Verify", "state": {"verified": True}}]
-    merged = sorted(clerk + scanner, key=lambda x: x["seq"])
-    assert t.conform(d / "Pickup.tla", merged).conforms
-    assert not t.conform(d / "Pickup.tla", clerk + scanner).conforms
-    assert not t.conform(d / "Pickup.tla", clerk).conforms
-    assert t.conform(d / "Pickup.tla", clerk, hidden=1).conforms
-
-
-def test_example_copies_files_and_never_overwrites(tmp_path):
-    written = t.example("retry", tmp_path / "m")
-    assert sorted(Path(p).name for p in written) == ["Charge.cfg", "Charge.tla", "ChargeBroken.cfg"]
-    with pytest.raises(FileExistsError):
-        t.example("retry", tmp_path / "m")
-    with pytest.raises(KeyError):
-        t.example("nope", tmp_path / "x")
+def test_merged_writers_and_unlogged_steps(counter):
+    atomic = counter[1]
+    main = [{"seq": 1, "state": {"count": 0}}]
+    main += [{"seq": 3, "action": "Increment", "params": ["w1"], "state": {"count": 2}}]
+    other = [{"seq": 2, "action": "Increment", "params": ["w2"], "state": {"count": 1}}]
+    merged = sorted(main + other, key=lambda x: x["seq"])
+    assert t.conform(atomic, merged).conforms
+    assert not t.conform(atomic, main + other).conforms
+    assert not t.conform(atomic, main).conforms
+    assert t.conform(atomic, main, hidden=1).conforms
 
 
 def test_pcal_translates_and_the_result_checks(tmp_path):
@@ -277,11 +269,6 @@ def test_pcal_translates_and_the_result_checks(tmp_path):
     tr = t.pcal(spec)
     assert tr.ok and "Spec ==" in spec.read_text()
     assert t.check(spec, "SPECIFICATION Spec\n", deadlock=False).passed
-
-
-def test_the_matrix_prints_as_a_table():
-    text = str(t.lanes())
-    assert text.startswith("| Lane |") and all(f"`{x.id}`" in text for x in LANES)
 
 
 def wire(fn):
@@ -308,32 +295,22 @@ def load_tools():
     return {item["name"]: wire(item["fn"]) for item in declaration["symbols"][0]["methods"]}
 
 
-def test_the_loaded_extension_runs_every_lane_from_the_workspace():
+def test_the_loaded_extension_works_from_the_workspace():
     tools = load_tools()
-    assert set(tools) == {"check", "diagram", "lanes", "example", "conform", "pcal"}
+    assert set(tools) == {"check", "diagram", "conform", "pcal"}
     with vis.testing.LocalBackend() as backend, backend.bind(session_id="tla", call=object()):
         root = vis.context.workspace_root()
-        matrix = tools["lanes"]()
-        assert [x.id for x in matrix.lanes] == [x.id for x in LANES]
-        for lane in matrix.lanes:
-            ex = lane.example
-            written = tools["example"](lane.id, f"models/{lane.id}")
-            assert all(Path(p).is_relative_to(root) for p in written)
-            spec = f"models/{lane.id}/{ex['spec']}"
-            assert tools["check"](spec).passed, lane.id
-            broken = tools["check"](spec, f"models/{lane.id}/{ex['fail']}")
-            assert (broken.status, broken.property) == (
-                ex["expect"]["status"],
-                ex["expect"]["property"],
-            ), lane.id
-        assert tools["conform"](
-            "models/conformance/Pickup.tla", "models/conformance/pickup-ok.jsonl"
-        ).conforms
-        bad = tools["conform"](
-            "models/conformance/Pickup.tla", "models/conformance/pickup-bypass.jsonl"
-        )
-        assert bad.failed_line == 2
-        assert tools["diagram"]("models/workflow/Refund.tla").states == 5
+        (root / "models").mkdir(exist_ok=True)
+        (root / "models/Counter.tla").write_text(fixed(COUNTER))
+        (root / "models/Counter.cfg").write_text(COUNTER_CFG)
+        assert tools["check"]("models/Counter.tla").passed
+        three = COUNTER_CFG.replace("w2}", "w2, w3}")
+        assert tools["check"]("models/Counter.tla", three).passed
+        trace = '{"state": {"count": 0}}\n{"action": "Increment", "state": {"count": 1}}\n'
+        (root / "models/run.jsonl").write_text(trace)
+        assert tools["conform"]("models/Counter.tla", "models/run.jsonl").conforms
+        assert tools["conform"]("models/Counter.tla", trace.replace("1}", "2}")).failed_line == 2
+        assert tools["diagram"]("models/Counter.tla").complete
         (root / "Inc.tla").write_text(PLUSCAL)
         assert tools["pcal"]("Inc.tla").ok
         assert tools["check"]("Inc.tla", "SPECIFICATION Spec\n", deadlock=False).passed

@@ -1,12 +1,9 @@
-"""Check TLA+ designs with the everystate model checker: verdicts, stories, diagrams and lanes."""
+"""Check TLA+ designs with the everystate model checker: verdicts, stories, diagrams, conformance."""
 
 from __future__ import annotations
 
-import json
 import os
-import shutil
 from dataclasses import dataclass, field
-from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -15,19 +12,14 @@ import everystate as es
 __all__ = [
     "Conformance",
     "Diagram",
-    "Lane",
-    "Lanes",
     "Translation",
     "Verdict",
     "check",
     "conform",
     "diagram",
-    "example",
-    "lanes",
     "pcal",
 ]
 
-LANES_DIR = Path(__file__).parent / "lanes"
 MAX_VALUE = 160
 MAX_STORY = 60
 
@@ -152,7 +144,8 @@ def _headline(r: es.CheckResult) -> str:
     if r.is_passed:
         return f"PASSED: every reachable state checked ({counts}) in {r.duration_ms:.0f} ms."
     if r.status in _FAILURE:
-        what = _FAILURE[r.status].format(p=r.property or "?")
+        text = _FAILURE[r.status]
+        what = text.format(p=r.property) if r.property else text.replace(" {p}", "")
         steps = len(r.trace) - 1
         tail = f" after {steps} step{'s' if steps != 1 else ''}" if steps > 0 else ""
         return f"FAILED: {what}{tail} ({counts})."
@@ -248,78 +241,6 @@ def diagram(
         complete=bool(g and g.complete),
         verdict=_verdict(r, with_diagram=False),
     )
-
-
-@dataclass(frozen=True)
-class Lane:
-    id: str
-    title: str
-    signals: tuple[str, ...]
-    promise: str
-    model: str
-    properties: tuple[str, ...]
-    bounds: str
-    failure_story: str
-    see_it_fail: str
-    example: dict
-
-
-@dataclass(frozen=True)
-class Lanes:
-    """The decision matrix: which kind of model answers which kind of question."""
-
-    lanes: tuple[Lane, ...]
-
-    def __str__(self) -> str:
-        rows = [
-            "| Lane | When you see | Promise | Check | See it fail |",
-            "| --- | --- | --- | --- | --- |",
-        ]
-        for lane in self.lanes:
-            check_ = ", ".join(p for p in lane.properties if "TypeOK" not in p)
-            rows.append(
-                f"| `{lane.id}` {lane.title} | {'; '.join(lane.signals)} | {lane.promise} | "
-                f"{check_} | {lane.see_it_fail} |"
-            )
-        rows.append("")
-        rows.append('Copy a lane\'s model with `tla.example("<lane>", "models/<lane>")`.')
-        return "\n".join(rows)
-
-    def get(self, lane_id: str) -> Lane:
-        for lane in self.lanes:
-            if lane.id == lane_id:
-                return lane
-        raise KeyError(f"unknown lane {lane_id!r}; lanes: {', '.join(x.id for x in self.lanes)}")
-
-
-@cache
-def lanes() -> Lanes:
-    """The lanes of the decision matrix, each with its signals, promise and example model."""
-    data = json.loads((LANES_DIR / "lanes.json").read_text(encoding="utf-8"))
-    return Lanes(
-        tuple(
-            Lane(
-                **{
-                    **x,
-                    "signals": tuple(x["signals"]),
-                    "properties": tuple(x["properties"]),
-                }
-            )
-            for x in data["lanes"]
-        )
-    )
-
-
-def example(lane: str, path: str | os.PathLike[str]) -> tuple[str, ...]:
-    """Copy the example model of `lane` into the directory `path`; never overwrites a file."""
-    source = LANES_DIR / lanes().get(lane).example["dir"]
-    target = Path(path)
-    files = sorted(p for p in source.iterdir() if p.is_file())
-    taken = [str(target / p.name) for p in files if (target / p.name).exists()]
-    if taken:
-        raise FileExistsError(f"refusing to overwrite: {', '.join(taken)}")
-    target.mkdir(parents=True, exist_ok=True)
-    return tuple(str(shutil.copyfile(p, target / p.name)) for p in files)
 
 
 @dataclass(frozen=True)

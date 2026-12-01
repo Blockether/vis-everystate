@@ -10,7 +10,7 @@ from blockether import vis
 from blockether.vis import activity
 
 import vis_everystate as core
-from vis_everystate import Conformance, Diagram, Lanes, Translation, Verdict
+from vis_everystate import Conformance, Diagram, Translation, Verdict
 
 
 def _path(path: str | os.PathLike[str]) -> Path:
@@ -49,14 +49,6 @@ def _diagram_activity(*, phase, result, **_):
     return activity.ActivityPresentation("State diagram", summary, (code,))
 
 
-def _lanes_activity(*, phase, result, **_):
-    if phase != "success":
-        return None
-    rows = tuple((x.id, "; ".join(x.signals), x.promise) for x in result.lanes)
-    table = activity.ActivityTable(("Lane", "When you see", "Promise"), rows)
-    return activity.ActivityPresentation("Verification lanes", f"{len(rows)} lanes", (table,))
-
-
 def _conform_activity(*, phase, result, **_):
     if phase != "success":
         return None
@@ -67,7 +59,6 @@ def _conform_activity(*, phase, result, **_):
 
 PROMPT = """\
 Use `tla` to check a design with TLA+ (everystate, in process, no Java). Ask: can these steps happen in an order that breaks a promise?
-Pick a lane with `tla.lanes()`: retry, race, lease, queue, workflow, agreement, liveness, conformance. Copy its model with `tla.example(lane, dir)`.
 Write the model, then `tla.check(spec)` (the `.cfg` with the same name is the default). Retell a failure from `story` in the terms of the code. Make one mutant fail on the same promise before you trust a pass.
 Read the `formal-verification` skill before the first model of a session.
 """
@@ -75,7 +66,7 @@ Read the `formal-verification` skill before the first model of a session.
 ext = vis.Extension(
     name="vis-everystate",
     description="Check TLA+ designs in process: verdicts, step-by-step stories, Mermaid state diagrams, trace conformance.",
-    version="0.1.0",
+    version="0.2.0",
     alias="tla",
     prompt=PROMPT,
 )
@@ -139,27 +130,6 @@ class Tla:
             max_nodes=max_nodes,
             direction=direction,
         )
-
-    @ext.method(activity=activity.Activity(label="Verification lanes", render=_lanes_activity))
-    def lanes(self) -> Lanes:
-        """The decision matrix: for each kind of failure, the promise, the model and a check.
-
-        Each lane has search `signals` (words in a bug report or design), the `promise`,
-        what to `model`, the `properties`, the `bounds` of its example, a `failure_story`,
-        how to `see_it_fail`, and an `example` with a passing and a failing configuration.
-        """
-        return core.lanes()
-
-    @ext.method(
-        tag="mutation",
-        activity=activity.Activity(label="Copy lane example", show_start=False),
-    )
-    def example(self, lane: str, path: str) -> tuple[str, ...]:
-        """Copy the example model of `lane` (spec, passing and failing `.cfg`) into the directory `path`.
-
-        Refuses to overwrite a file. Returns the written paths.
-        """
-        return core.example(lane, _path(path))
 
     @ext.method(
         tag="verification",
