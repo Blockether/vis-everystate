@@ -66,7 +66,7 @@ Read the `formal-verification` skill before the first model of a session.
 ext = vis.Extension(
     name="vis-everystate",
     description="Check TLA+ designs in process: verdicts, step-by-step stories, Mermaid state diagrams, trace conformance.",
-    version="0.2.1",
+    version="0.2.2",
     alias="tla",
     prompt=PROMPT,
 )
