@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Blockether/vis-everystate/blob/main/src/vis_everystate/lanes/conformance/trace.schema.json",
   "title": "One observation of a recorded run",
-  "description": "A trace is JSON Lines with one observation for each line, or one JSON array of observations. The first observation gives the initial state. If it names an action, the initial state is not logged. Each later observation is one step of the model. Write it where the change takes effect, with the values after the step. tla.conform ignores an observation that has no action, no params and no state. A trace needs at least one observation that it does not ignore. The schema checks the shape only: tla.conform also checks that each action, parameter and variable exists in the model, and it ignores other keys, such as seq or time.",
+  "description": "A trace is JSON Lines with one observation for each line, or one JSON array of observations. The first observation gives the initial state. If it names an action, the initial state is not logged. With hidden=N, the first state can also be up to N steps after an initial state. Each later observation is one step of the model. Write it where the change takes effect, with the values after the step. tla.conform ignores an observation that has no action, no params and no state. A trace needs at least one observation that it does not ignore. The schema checks the shape only: tla.conform also checks that each action, parameter and variable exists in the model, and it ignores other keys, such as seq or time.",
   "type": "object",
   "properties": {
     "action": {
