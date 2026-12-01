@@ -129,10 +129,10 @@ A trace is JSON Lines: one observation on each line. `trace.schema.json` in the 
 | Key | Value |
 | --- | --- |
 | `action` | The name of the model action that occurred. Leave it out to let any action match. |
-| `params` | The arguments of that action: an array in parameter order, or an object by parameter name. It needs `action`. |
+| `params` | The arguments of that action: an array in parameter order, or an object by parameter name. It needs `action`. Use it only for an action that the model takes with fixed arguments, such as `Handle(i)` in `\E i \in Ids : Handle(i)`. |
 | `state` | Model variables and their values **after** the step. A variable that you leave out can have any value. |
 
-The first line gives the initial state. If it names an action, the initial state is not logged. Every later line is one step. The checker ignores other keys, such as `seq` or `time`, and lines without `action` and `state`.
+The first line gives the initial state. If it names an action, the initial state is not logged. With `hidden=N`, the first state can also be up to `N` steps after an initial state. Every later line is one step. The checker ignores other keys, such as `seq` or `time`, and lines without `action`, `params` and `state`. A trace needs at least one line that it does not ignore.
 
 The model value decides how a JSON value is read:
 
@@ -145,9 +145,9 @@ The model value decides how a JSON value is read:
 | Record | an object with all fields |
 | Function with string, model value or integer keys | an object with all keys, written as strings: `{"0": 0, "5": 50}` |
 
-Add `"...": 0` to a record or function object to let the other keys have any value. `null` and `1.5` match no value.
+Add `"...": 0` to a record or function object to let the other keys have any value. The key `"..."` is reserved, so a function key named `...` cannot be observed. `null` and `1.5` match no value.
 
-Call `observe` where the step takes effect, after the change, with the model's action name and variable names. It writes only when `TLA_TRACE` names a file, so it costs nothing in production. Each snippet appends one JSON line and writes sets as arrays.
+Call `observe` where the step takes effect, after the change, with the model's action name and variable names. It writes only when `TLA_TRACE` names a file. Each snippet appends one JSON line, so start each run with a new file. The Python, TypeScript, Clojure and Java snippets write sets as arrays. In Go and Rust, pass a set as a slice or array.
 
 Python:
 
@@ -179,7 +179,8 @@ Clojure (`org.clojure/data.json`; keywords become strings):
 
 (defn observe [action state]
   (when-let [path (System/getenv "TLA_TRACE")]
-    (spit path (str (json/write-str {:action action :state state}) "\n") :append true)))
+    (when (seq path)
+      (spit path (str (json/write-str {:action action :state state}) "\n") :append true))))
 ```
 
 Go:
@@ -209,6 +210,9 @@ use std::io::Write;
 
 pub fn observe(action: Option<&str>, state: serde_json::Value) {
     let Ok(path) = std::env::var("TLA_TRACE") else { return };
+    if path.is_empty() {
+        return;
+    }
     let line = serde_json::json!({ "action": action, "state": state });
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         let _ = writeln!(f, "{line}");
@@ -223,7 +227,7 @@ static final ObjectMapper JSON = new ObjectMapper();
 
 static void observe(String action, Map<String, Object> state) throws IOException {
     String path = System.getenv("TLA_TRACE");
-    if (path == null) return;
+    if (path == null || path.isEmpty()) return;
     Map<String, Object> o = new HashMap<>();
     o.put("action", action);
     o.put("state", state);
@@ -238,8 +242,9 @@ For the `Pickup` example, the calls are `observe(None, phase="ready", verified=F
 
 The checker reads the lines in file order, so that order must be the order in which the steps took effect.
 
-- **One writer.** Call `observe` inside the same lock or transaction that makes the step take effect. Then the file order is the effect order.
-- **Many writers.** Give each line a `"seq"` from one source of order that the steps share, such as a database sequence or the commit order. Each process writes its own file. Sort all lines by `seq` before `tla.conform`. Timestamps from different machines do not give a reliable order.
+- **One writer.** For an in-memory step, call `observe` inside the lock that makes the step take effect. Then the file order is the effect order.
+- **Transactions.** Record a step only after its transaction commits. A line that you write inside the transaction stays after a rollback. Take the order from the commit order, for example a log sequence number or a change-data stream. A sequence number that you take before the commit can be in a different order than the commits.
+- **Many writers.** Give each line a `"seq"` from that one source of order. Each process writes its own file. Sort all lines by `seq` before `tla.conform`. Timestamps from different machines do not give a reliable order.
 - **Partial views.** A process that does not know a variable leaves it out of `state`.
 - **Unlogged steps.** If some steps do not write a line, call `tla.conform(spec, trace, hidden=N)`. Up to `N` unlogged steps can then occur before each line. A larger `N` searches more states and accepts more runs.
 

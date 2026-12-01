@@ -202,6 +202,7 @@ SHAPE |= {"m": "a", "r": {"n": 1, "ok": True}}
         ({"r": {"ok": True, "...": 0}}, True),
         ({"r": {"n": 1.0, "ok": True}}, True),  # 1.0 is the integer 1
         ({"r": {"n": 1.5, "ok": True}}, False),
+        ({"r": {"n": 1e-1000, "ok": True}}, False),  # numbers are read exactly
         ({"r": {"n": 1, "ok": 1}}, False),  # 1 is not TRUE
         ({"m": None}, False),  # null matches nothing
         ({"s": "omit"}, True),  # a variable left out can have any value

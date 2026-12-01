@@ -687,54 +687,54 @@ wheels = [
 
 [[package]]
 name = "everystate"
-version = "0.4.5"
-source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-macosx_11_0_arm64.whl" }
+version = "0.4.6"
+source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-macosx_11_0_arm64.whl" }
 resolution-markers = [
     "python_full_version >= '3.15' and platform_machine == 'arm64' and sys_platform == 'darwin'",
     "python_full_version == '3.14.*' and platform_machine == 'arm64' and sys_platform == 'darwin'",
     "python_full_version < '3.14' and platform_machine == 'arm64' and sys_platform == 'darwin'",
 ]
 wheels = [
-    { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:a7ebc9eab220a4f3afa55b1a0961784dfbcd318ba5c4ffa96cb2a2e007b16078" },
+    { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:1c9cf9c7061889e1b47b317db2ba8b68b3f6d12d4522820c8e02ea679fb603c5" },
 ]
 
 [[package]]
 name = "everystate"
-version = "0.4.5"
-source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-manylinux_2_35_aarch64.whl" }
+version = "0.4.6"
+source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-manylinux_2_35_aarch64.whl" }
 resolution-markers = [
     "python_full_version >= '3.15' and platform_machine == 'aarch64' and sys_platform == 'linux'",
     "python_full_version == '3.14.*' and platform_machine == 'aarch64' and sys_platform == 'linux'",
     "python_full_version < '3.14' and platform_machine == 'aarch64' and sys_platform == 'linux'",
 ]
 wheels = [
-    { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-manylinux_2_35_aarch64.whl", hash = "sha256:63879db0450c88b54ad97187a3996bb8529d977ebdf66d59d148fb343d9e4578" },
+    { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-manylinux_2_35_aarch64.whl", hash = "sha256:21980bcda57977fd0cf94ebb719f90dd435d70789b5b400fcfb942124e89a0a3" },
 ]
 
 [[package]]
 name = "everystate"
-version = "0.4.5"
-source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-manylinux_2_35_x86_64.whl" }
+version = "0.4.6"
+source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-manylinux_2_35_x86_64.whl" }
 resolution-markers = [
     "python_full_version >= '3.15' and platform_machine == 'x86_64' and sys_platform == 'linux'",
     "python_full_version == '3.14.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
     "python_full_version < '3.14' and platform_machine == 'x86_64' and sys_platform == 'linux'",
 ]
 wheels = [
-    { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-manylinux_2_35_x86_64.whl", hash = "sha256:feadf5ac1ebcc8b83e09b1b351b0dc505580a3e476fa6444bfac735fa0233536" },
+    { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-manylinux_2_35_x86_64.whl", hash = "sha256:045dc827f17a25cd6c3007b73c5d1f1bf3f9231a3b898e30206a558fb30e93c9" },
 ]
 
 [[package]]
 name = "everystate"
-version = "0.4.5"
-source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-win_amd64.whl" }
+version = "0.4.6"
+source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-win_amd64.whl" }
 resolution-markers = [
     "python_full_version >= '3.15' and platform_machine == 'AMD64' and sys_platform == 'win32'",
     "python_full_version == '3.14.*' and platform_machine == 'AMD64' and sys_platform == 'win32'",
     "python_full_version < '3.14' and platform_machine == 'AMD64' and sys_platform == 'win32'",
 ]
 wheels = [
-    { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-win_amd64.whl", hash = "sha256:4b65bf54d863896aa3035684c8bf4fe4ee8e174a46e04b36ac2ba7852bbcb866" },
+    { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-win_amd64.whl", hash = "sha256:31a3cf8292d9c92a17ee97f4394f67a8bf96161aaf146813c29e702328e2443a" },
 ]
 
 [[package]]
@@ -2862,19 +2862,19 @@ name = "vis-everystate"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "everystate", version = "0.4.5", source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-macosx_11_0_arm64.whl" }, marker = "platform_machine == 'arm64' and sys_platform == 'darwin'" },
-    { name = "everystate", version = "0.4.5", source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-manylinux_2_35_aarch64.whl" }, marker = "platform_machine == 'aarch64' and sys_platform == 'linux'" },
-    { name = "everystate", version = "0.4.5", source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-manylinux_2_35_x86_64.whl" }, marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
-    { name = "everystate", version = "0.4.5", source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-win_amd64.whl" }, marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
+    { name = "everystate", version = "0.4.6", source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-macosx_11_0_arm64.whl" }, marker = "platform_machine == 'arm64' and sys_platform == 'darwin'" },
+    { name = "everystate", version = "0.4.6", source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-manylinux_2_35_aarch64.whl" }, marker = "platform_machine == 'aarch64' and sys_platform == 'linux'" },
+    { name = "everystate", version = "0.4.6", source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-manylinux_2_35_x86_64.whl" }, marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "everystate", version = "0.4.6", source = { url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-win_amd64.whl" }, marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
     { name = "vis-agent" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "everystate", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'", url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-macosx_11_0_arm64.whl" },
-    { name = "everystate", marker = "platform_machine == 'aarch64' and sys_platform == 'linux'", url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-manylinux_2_35_aarch64.whl" },
-    { name = "everystate", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-manylinux_2_35_x86_64.whl" },
-    { name = "everystate", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'", url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-win_amd64.whl" },
+    { name = "everystate", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'", url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-macosx_11_0_arm64.whl" },
+    { name = "everystate", marker = "platform_machine == 'aarch64' and sys_platform == 'linux'", url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-manylinux_2_35_aarch64.whl" },
+    { name = "everystate", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-manylinux_2_35_x86_64.whl" },
+    { name = "everystate", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'", url = "https://github.com/Blockether/everystate/releases/download/python-v0.4.6/everystate-0.4.6-cp310-abi3-win_amd64.whl" },
     { name = "vis-agent", specifier = ">=0.8.0" },
 ]
 
