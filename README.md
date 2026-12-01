@@ -5,7 +5,7 @@ Ask whether a design can break its promise, and get the exact run that breaks it
 vis-everystate gives the agent in [Vis](https://github.com/Blockether/vis) a TLA+ model checker,
 [everystate](https://github.com/Blockether/everystate), that runs inside the extension process,
 without Java. A TLA+ model describes a system as states and the steps that change them. The agent
-turns your design into a small model, checks every order of steps, and retells a failure step by
+turns your design into a small model, explores every state it can reach, and retells a failure step by
 step in the terms of your code.
 
 ```text
@@ -51,14 +51,16 @@ await tla.pcal("models/MyAlgorithm.tla")                # translate PlusCal into
 
 Without `config`, `tla.check` uses the `.cfg` with the same base name. `config` can also be the
 configuration text (more than one line). A pass holds for the model at its bounds, for example two
-or three workers. The first word of `verdict.headline` is the result:
+or three workers. The start of `verdict.headline` is the result:
 
 - **PASSED**: the search covered every reachable state and no property failed.
-- **FAILED**: an invariant, a property or the deadlock check failed. `story` retells the run, `trace` holds every state as plain
-  data and `mermaid` draws it. A liveness story ends with the cycle that can repeat forever.
+- **FAILED**: an invariant, a property, an assumption or the deadlock check failed. When there
+  is a counterexample, `story` retells it, `trace` holds every state as plain data and `mermaid`
+  draws it. A liveness story ends with the cycle that can repeat forever, or the state where the
+  run can stay.
 - **INCOMPLETE**: the search stopped early. It is not a pass.
-- **NOT CHECKED**: the model has no initial state.
-- **ERROR**: the model does not parse or evaluate. The message gives the location.
+- **NOT CHECKED**: no state satisfies the initial conditions.
+- **ERROR**: the model does not parse or evaluate. `message` and `location` say why and where.
 
 ## From Python
 

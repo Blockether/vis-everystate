@@ -5,7 +5,7 @@ description: "Check a design with TLA+ in Vis. Find lost updates, duplicate effe
 
 # Formal verification with everystate
 
-A model checker tries every order of the steps in a model. Use it when the question is: **can these steps happen in an order that breaks a promise?** Tests rarely find these bugs, because they need an unlucky order.
+A model checker explores every state that a model can reach. Use it when the question is: **can these steps happen in an order that breaks a promise?** Tests rarely find these bugs, because they need an unlucky order.
 
 ## Method
 
@@ -17,10 +17,10 @@ A model checker tries every order of the steps in a model. Use it when the quest
 
 ## Modeling rules
 
-- **A read and a write are two actions**, unless one lock or one transaction covers both.
+- **A read and a write are two actions**, unless no relevant step can occur between them, for example when one lock covers both.
 - **Faults are actions**: a lost message, a timeout, a crash, a retry. Leave out a fault only if it cannot affect the promise. A timeout does not stop the remote work, and a local transaction does not make a call to another system atomic.
-- **A promise about a step is an invariant on a record of it.** For example, to check "only the current lease holder writes", store the writer's token with the value in the same action, and check the stored token.
-- **Small bounds.** Two or three workers or requests find most of these bugs. Put them in the `.cfg` as `CONSTANT`s.
+- **A promise about a step is an invariant on a record of it.** For example, to check "only the current lease holder writes", record in the write action whether the writer's token equals the lease token at that step, and check that no write records a mismatch.
+- **Small bounds.** Start with two or three workers or requests. Put them in the `.cfg` as `CONSTANT`s.
 - **`TypeOK` first.** It catches model mistakes early.
 - **`INVARIANT`** for what holds in every state. **`PROPERTY`** for what must happen, such as `\A j \in Jobs : (state[j] = "pending") ~> (state[j] = "done")`. Check it with `SPECIFICATION Spec`. First check it without fairness: it fails if the system can stop doing that step. Then add fairness only on the step that the real system guarantees, for example `Spec == Init /\ [][Next]_vars /\ WF_vars(Dispatch)`. `WF_vars(Next)` is not enough: another step can run forever and starve `Dispatch`. Report the fairness as an assumption.
 - **Deadlock.** A state with no enabled step is reported. When finished is a valid end, add `Done == Finished /\ UNCHANGED vars` to `Next`. `deadlock=False` hides every deadlock, also the real ones.
@@ -100,19 +100,19 @@ Now the check passes for two workers. The split model is the proof that the chec
 
 ## Read the verdict
 
-| First word of `verdict.headline` | Meaning |
+| Start of `verdict.headline` | Meaning |
 | --- | --- |
 | `PASSED` | Every reachable state was checked and no property failed. |
-| `FAILED` | An invariant, a property or the deadlock check failed. `story` retells the run, `trace` has each state as plain data, `mermaid` draws it. A liveness story ends with `↺`: the cycle that can repeat forever, or the state where the run can stay. |
+| `FAILED` | An invariant, a property, an assumption or the deadlock check failed. When there is a counterexample, `story` retells it, `trace` has each state as plain data and `mermaid` draws it. A liveness story ends with `↺`: the cycle that can repeat forever, or the state where the run can stay. |
 | `INCOMPLETE` | The search stopped early. It is not a pass. |
-| `NOT CHECKED` | The model has no initial state. Fix `Init`. |
-| `ERROR` | The model does not parse or evaluate. Read `message`. |
+| `NOT CHECKED` | No state satisfies the initial conditions. Check `Init` and the configuration. |
+| `ERROR` | The model does not parse or evaluate. Read `message` and `location`. |
 
 `config` is a `.cfg` path or the `.cfg` text (more than one line). `tla.diagram(spec, variables=["phase"])` draws the state graph as Mermaid, to review a workflow with its owners. `tla.pcal(spec)` translates a PlusCal algorithm into TLA+ in place.
 
 ## Record a run
 
-`tla.conform(spec, trace)` checks that a recorded run of the real code is a behaviour of the model. A trace is JSON Lines, one observation on each line:
+`tla.conform(spec, trace)` checks that a recorded run of the real code matches a finite run of the model. A trace is JSON Lines, one observation on each line:
 
 | Key | Value |
 | --- | --- |
@@ -120,7 +120,7 @@ Now the check passes for two workers. The split model is the proof that the chec
 | `params` | The arguments of that action, in parameter order, such as `["w1"]` for `Increment(w)` in `\E w \in Workers : Increment(w)`. |
 | `state` | Model variables **after** the step. A variable that you leave out can have any value. |
 
-The first line is the initial state. Each later line is one step. Other keys, such as `seq` or `time`, are ignored. Write a set as an array in any order, a record or function as an object with all keys as strings (add `"...": 0` to let the other keys have any value), and a model value as its name.
+Log the initial values on line 1 with no action. If line 1 names an action, it is a step, and the checker finds an initial state before it. Each later line is one step. Other keys, such as `seq` or `time`, are ignored. Write a set as an array in any order, a record or function as an object with all keys as strings (add `"...": 0` to let the other keys have any value), and a model value as its name.
 
 Call `observe` where the step takes effect, after the change. It writes only when `TLA_TRACE` names a file, and it appends, so start each run with a new file:
 
@@ -134,7 +134,7 @@ def observe(action=None, params=None, **state):
             f.write(json.dumps(row, default=list) + "\n")
 ```
 
-In another language, append the same JSON object. For the fixed counter: `observe(count=0)` before the workers start, then `observe("Increment", ["w1"], count=1)` after the increment and before the lock is released. Run the test with `TLA_TRACE=run.jsonl`, then `await tla.conform("Counter.tla", "run.jsonl")`. A run that logs `count=1` twice fails at line 3: the code still loses an update.
+In another language, append the same JSON object. For the fixed counter: `observe(count=0)` before the workers start, then `observe("Increment", [worker_id], count=counter.get())` after the increment and before the lock is released, with the ids `w1` and `w2`. Run the test with `TLA_TRACE=run.jsonl`, then `await tla.conform("Counter.tla", "run.jsonl")`. A run that logs `count=1` twice fails at line 3. If the logging is correct, the code still loses an update.
 
 With many threads or processes, the file order must be the order in which the steps took effect:
 
