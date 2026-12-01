@@ -295,7 +295,7 @@ class Lanes:
 @cache
 def lanes() -> Lanes:
     """The lanes of the decision matrix, each with its signals, promise and example model."""
-    data = json.loads((LANES_DIR / "lanes.json").read_text())
+    data = json.loads((LANES_DIR / "lanes.json").read_text(encoding="utf-8"))
     return Lanes(
         tuple(
             Lane(
@@ -366,7 +366,7 @@ class Translation:
 def pcal(spec: str | os.PathLike[str], *, write: bool = True) -> Translation:
     """Translate the PlusCal algorithm in `spec` and, with `write`, update the file in place."""
     path = Path(spec)
-    text, messages = es.translate(path.read_text())
+    text, messages = es.translate(path.read_text(encoding="utf-8"))
     if text is not None and write:
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
     return Translation(text is not None, str(path) if text is not None else None, messages)

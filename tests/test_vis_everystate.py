@@ -217,7 +217,9 @@ def test_json_values_match_tla_values_as_the_skill_says(tmp_path, change, confor
 
 
 def skill_snippet(language):
-    text = (Path(__file__).parents[1] / "skills/formal-verification/SKILL.md").read_text()
+    text = (Path(__file__).parents[1] / "skills/formal-verification/SKILL.md").read_text(
+        encoding="utf-8"
+    )
     section = text.split("## Record a run")[1]
     return section.split(f"```{language}\n")[1].split("```")[0]
 
@@ -225,7 +227,8 @@ def skill_snippet(language):
 def test_a_trace_from_the_skill_python_logger_conforms(tmp_path, monkeypatch):
     jsonschema = pytest.importorskip("jsonschema")
     d = ROOT / "conformance"
-    schema = jsonschema.Draft202012Validator(json.loads((d / "trace.schema.json").read_text()))
+    schema_text = (d / "trace.schema.json").read_text(encoding="utf-8")
+    schema = jsonschema.Draft202012Validator(json.loads(schema_text))
     scope = {}
     exec(skill_snippet("python"), scope)
     observe = scope["observe"]
@@ -239,7 +242,7 @@ def test_a_trace_from_the_skill_python_logger_conforms(tmp_path, monkeypatch):
         observe(None, phase="ready", verified=False)
         for action, phase, verified in steps:
             observe(action, phase=phase, verified=verified)
-        rows = [json.loads(x) for x in trace.read_text().splitlines()]
+        rows = [json.loads(x) for x in trace.read_text(encoding="utf-8").splitlines()]
         assert all(schema.is_valid(x) for x in rows)
         result = t.conform(d / "Pickup.tla", trace)
         assert result.conforms is (name == "ok")
