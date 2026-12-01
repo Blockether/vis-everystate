@@ -41,36 +41,52 @@ Then run `/reload` in Vis. Vis installs the prebuilt everystate wheel for your p
 
 ## Tools
 
-The eleven tools, with their arguments and results, are in [Tools](docs/tools.md).
+```python
+await tla.check("models/Counter.tla")                   # verdict, story, trace, Mermaid
+await tla.check("models/Counter.tla", config="models/Counter3.cfg")  # another configuration
+await tla.diagram("models/Workflow.tla", variables=["phase"])        # the state graph as Mermaid
+await tla.conform("models/Counter.tla", "run.jsonl")    # is a recorded run a behaviour of the model?
+await tla.pcal("models/MyAlgorithm.tla")                # translate PlusCal into TLA+ in place
+```
 
-## The skill
+Without `config`, `tla.check` uses the `.cfg` with the same base name. `config` can also be the
+configuration text (more than one line). A pass holds for the model at its bounds, for example two
+or three workers. The first word of `verdict.headline` is the result:
 
-The `formal-verification` skill is in [Tools](docs/tools.md#the-skill).
+- **PASSED**: the search covered every reachable state and no property failed.
+- **FAILED**: an invariant, a property or the deadlock check failed. `story` retells the run, `trace` holds every state as plain
+  data and `mermaid` draws it. A liveness story ends with the cycle that can repeat forever.
+- **INCOMPLETE**: the search stopped early. It is not a pass.
+- **NOT CHECKED**: the model has no initial state.
+- **ERROR**: the model does not parse or evaluate. The message gives the location.
 
-## From your code
+## From Python
 
-`py3` calls the tools as `await tla.check("models/Counter.tla")`. The SDK calls are synchronous and work inside a Vis extension callback:
+In `py3`, call the tools as `await tla.check("models/Counter.tla")`; the SDK calls below are synchronous. In your own extension, or in a script bound to Vis, call the same tools through the SDK:
 
 ```python
 from blockether import vis
 
+verdict = vis.tools.tla.check("models/Counter.tla")
+print(verdict.passed, verdict.headline)
+if not verdict.passed:
+    print("\n".join(verdict.story))
 
-class Gate:
-    """Stop a change while a model does not hold."""
-
-    def must_pass(self, model: str) -> str:
-        """Check `model` and raise when it fails. Returns the headline."""
-        verdict = vis.tools.tla.check(model)
-        if not verdict.passed:
-            raise RuntimeError("\n".join(verdict.story))
-        return verdict.headline
-
-
-ext = vis.Extension("tla-gate", description="A TLA+ check that gates a change.")
-ext.expose(Gate(), name="tla-gate")
+print(vis.tools.tla.diagram("models/Counter.tla", variables=["count"]).mermaid)
 ```
 
-A `Verdict` also holds `status`, `trace` and `mermaid`. `vis.tools.tla` raises `vis.errors.NoCall` in code that Vis does not call, and `vis.errors.NotBound` outside Vis.
+A `Verdict` also holds `status`, `trace` and `mermaid`. Outside Vis the call raises `vis.errors.NotBound`.
+
+## The skill
+
+The extension ships the `formal-verification` skill, and Vis loads it with the extension. It
+teaches one method: name the promise, model the steps that can interleave, check, retell the
+failure in the terms of the code, break the model on purpose before you trust a pass, and report
+the bounds. It has a few modeling rules and one worked example, the lost update above.
+
+To compare a real run with a model, the skill gives a short `observe` logger that appends a JSON
+line only when `TLA_TRACE` names a file, and the rules to merge the logs of several processes.
+The trace format is in [`trace.schema.json`](src/vis_everystate/trace.schema.json).
 
 ## Correctness and speed
 
