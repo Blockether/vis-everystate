@@ -1,0 +1,29 @@
+[project]
+name = "vis-everystate"
+version = "0.1.0"
+description = "Check TLA+ designs in process: verdicts, step-by-step stories, Mermaid state diagrams, trace conformance."
+keywords = ["verification"]
+requires-python = ">=3.12"
+dependencies = [
+  "vis-agent>=0.8.0",
+  # Prebuilt wheels of the everystate Python binding (Blockether/everystate, python/). No Intel Mac wheel.
+  "everystate @ https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-macosx_11_0_arm64.whl ; sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "everystate @ https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-manylinux_2_35_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "everystate @ https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-manylinux_2_35_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64'",
+  "everystate @ https://github.com/Blockether/everystate/releases/download/python-v0.4.5/everystate-0.4.5-cp310-abi3-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64'",
+]
+
+[tool.vis]
+category = "tools"
+source_paths = ["src"]
+skills = [{ path = "skills/formal-verification", settings = false }]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

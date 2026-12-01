@@ -1,0 +1,228 @@
+{
+  "lanes": [
+    {
+      "id": "retry",
+      "title": "Retries and duplicate effects",
+      "signals": [
+        "same request key",
+        "lost reply",
+        "charged twice"
+      ],
+      "promise": "One request key causes at most one charge.",
+      "model": "Track sends, pending requests, charges and confirmation. A timeout permits another send with the same key. The server can apply the effect before the client sees the reply.",
+      "properties": [
+        "INVARIANT TypeOK",
+        "INVARIANT ChargedAtMostOnce"
+      ],
+      "bounds": "One request key and at most two sends.",
+      "failure_story": "The client sends the same key twice before it sees a reply. The server handles both sends and charges twice.",
+      "see_it_fail": "Set Idempotent to FALSE so the server does not suppress a second charge.",
+      "example": {
+        "dir": "retry",
+        "spec": "Charge.tla",
+        "pass": "Charge.cfg",
+        "fail": "ChargeBroken.cfg",
+        "expect": {
+          "status": "invariant",
+          "property": "ChargedAtMostOnce"
+        }
+      }
+    },
+    {
+      "id": "race",
+      "title": "Shared-state races",
+      "signals": [
+        "lost update",
+        "read then write",
+        "concurrent increment"
+      ],
+      "promise": "Each completed increment adds one to the counter.",
+      "model": "Track each worker’s saved read, the shared counter and completed workers. Split read from commit when the update is not atomic.",
+      "properties": [
+        "INVARIANT TypeOK",
+        "INVARIANT EveryCommitCounts"
+      ],
+      "bounds": "Two workers and one increment per worker.",
+      "failure_story": "Both workers read zero and then write one. Two workers finish, but the counter is one.",
+      "see_it_fail": "Set Atomic to FALSE to split each increment into a read and a write.",
+      "example": {
+        "dir": "race",
+        "spec": "Counter.tla",
+        "pass": "Counter.cfg",
+        "fail": "CounterBroken.cfg",
+        "expect": {
+          "status": "invariant",
+          "property": "EveryCommitCounts"
+        }
+      }
+    },
+    {
+      "id": "lease",
+      "title": "Leases and stale writers",
+      "signals": [
+        "lease expires",
+        "worker resumes",
+        "fencing token"
+      ],
+      "promise": "After a lease changes hands, an old token cannot write.",
+      "model": "Track the current epoch, the paused worker’s token and the token used for the last write. Model lease replacement and store writes as separate steps.",
+      "properties": [
+        "INVARIANT TypeOK",
+        "INVARIANT OnlyCurrentLeaseWrites"
+      ],
+      "bounds": "Two holders and one lease replacement.",
+      "failure_story": "The first worker pauses. Its lease expires, and another worker acquires the lease. The first worker resumes and its old token writes.",
+      "see_it_fail": "Set Fenced to FALSE so the store accepts a write with an old token.",
+      "example": {
+        "dir": "lease",
+        "spec": "FencedWrite.tla",
+        "pass": "FencedWrite.cfg",
+        "fail": "FencedWriteBroken.cfg",
+        "expect": {
+          "status": "invariant",
+          "property": "OnlyCurrentLeaseWrites"
+        }
+      }
+    },
+    {
+      "id": "queue",
+      "title": "Queues and message order",
+      "signals": [
+        "out of order",
+        "batch flush",
+        "FIFO"
+      ],
+      "promise": "The consumer delivers jobs in the order they were sent.",
+      "model": "Track the inbox as a sequence and the delivered prefix. Make enqueue and flush separate steps. Add drops and replay if the real queue allows them.",
+      "properties": [
+        "INVARIANT TypeOK",
+        "INVARIANT DeliversInOrder"
+      ],
+      "bounds": "Two numbered jobs, one producer and one consumer.",
+      "failure_story": "Both jobs reach the inbox before a flush. The consumer takes job 2 before job 1.",
+      "see_it_fail": "Set FIFO to FALSE so a flush takes the newest job first.",
+      "example": {
+        "dir": "queue",
+        "spec": "Mailbox.tla",
+        "pass": "Mailbox.cfg",
+        "fail": "MailboxBroken.cfg",
+        "expect": {
+          "status": "invariant",
+          "property": "DeliversInOrder"
+        }
+      }
+    },
+    {
+      "id": "workflow",
+      "title": "Workflows from a story",
+      "signals": [
+        "state machine",
+        "approval gate",
+        "story to diagram"
+      ],
+      "promise": "Only a reviewed refund can be paid.",
+      "model": "Turn the story into phases and guarded actions. Track the review decision separately from the current phase.",
+      "properties": [
+        "INVARIANT TypeOK",
+        "INVARIANT PayOnlyAfterReview"
+      ],
+      "bounds": "One request, five phases and one cancellation path.",
+      "failure_story": "Support submits a request. Payments pays it from the review queue before a manager approves it.",
+      "see_it_fail": "Set NeedsReview to FALSE so payment can start from the pending phase.",
+      "example": {
+        "dir": "workflow",
+        "spec": "Refund.tla",
+        "pass": "Refund.cfg",
+        "fail": "RefundBroken.cfg",
+        "expect": {
+          "status": "invariant",
+          "property": "PayOnlyAfterReview"
+        }
+      }
+    },
+    {
+      "id": "agreement",
+      "title": "Distributed agreement",
+      "signals": [
+        "split brain",
+        "quorum",
+        "conflicting commits"
+      ],
+      "promise": "Replicas cannot commit two different values for one slot.",
+      "model": "Track votes and committed values. A replica votes once, and a commit requires a set of matching votes.",
+      "properties": [
+        "INVARIANT TypeOK",
+        "INVARIANT OneValuePerSlot"
+      ],
+      "bounds": "Three replicas, two values and one slot.",
+      "failure_story": "One replica votes red and another votes blue. The coordinator accepts a single vote for each and commits both.",
+      "see_it_fail": "Set QuorumSize to 1 instead of 2 so separate votes can authorize conflicting commits.",
+      "example": {
+        "dir": "agreement",
+        "spec": "Quorum.tla",
+        "pass": "Quorum.cfg",
+        "fail": "QuorumBroken.cfg",
+        "expect": {
+          "status": "invariant",
+          "property": "OneValuePerSlot"
+        }
+      }
+    },
+    {
+      "id": "liveness",
+      "title": "Progress and fairness",
+      "signals": [
+        "eventually",
+        "starvation",
+        "job stuck pending"
+      ],
+      "promise": "Every pending job eventually finishes.",
+      "model": "Track job status. Identify the action that makes progress and the scheduler guarantee that makes it occur.",
+      "properties": [
+        "INVARIANT TypeOK",
+        "PROPERTY JobFinishes"
+      ],
+      "bounds": "One job and one dispatch action, with weak fairness on dispatch.",
+      "failure_story": "The runner stays pending forever. Dispatch stays enabled, but the runner never takes it.",
+      "see_it_fail": "Set FairDispatch to FALSE so the scheduler can ignore an enabled dispatch forever.",
+      "example": {
+        "dir": "liveness",
+        "spec": "Dispatch.tla",
+        "pass": "Dispatch.cfg",
+        "fail": "DispatchBroken.cfg",
+        "expect": {
+          "status": "liveness",
+          "property": "JobFinishes"
+        }
+      }
+    },
+    {
+      "id": "conformance",
+      "title": "Recorded runs",
+      "signals": [
+        "production log",
+        "integration trace",
+        "does this run match the model"
+      ],
+      "promise": "A recorded handoff releases the parcel only after it verifies the ticket.",
+      "model": "Record ordered action names and state values after each step. Compare the observed actions and values to the model.",
+      "properties": [
+        "INVARIANT TypeOK",
+        "INVARIANT ReleaseAfterVerification"
+      ],
+      "bounds": "One parcel, one ticket and one handoff.",
+      "failure_story": "The log records a release with verified=false. The model requires a verification step before that release.",
+      "see_it_fail": "Set CheckTicket to FALSE to let the mutant model release before verification; log Release with verified=false before any Verify step to expose a mismatch against the good model.",
+      "example": {
+        "dir": "conformance",
+        "spec": "Pickup.tla",
+        "pass": "Pickup.cfg",
+        "fail": "PickupBroken.cfg",
+        "expect": {
+          "status": "invariant",
+          "property": "ReleaseAfterVerification"
+        }
+      }
+    }
+  ]
+}

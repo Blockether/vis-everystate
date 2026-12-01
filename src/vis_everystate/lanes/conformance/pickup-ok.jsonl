@@ -1,0 +1,3 @@
+{"state":{"phase":"ready","verified":false}}
+{"action":"Verify","state":{"verified":true}}
+{"action":"Release","state":{"phase":"released","verified":true}}
