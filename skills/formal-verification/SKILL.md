@@ -22,8 +22,8 @@ A model checker explores every state that a model can reach. Use it when the que
 - **A promise about a step is an invariant on a record of it.** For example, to check "only the current lease holder writes", record in the write action whether the writer's token equals the lease token at that step, and check that no write records a mismatch.
 - **Small bounds.** Start with two or three workers or requests. Put them in the `.cfg` as `CONSTANT`s.
 - **`TypeOK` first.** It catches model mistakes early.
-- **`INVARIANT`** for what holds in every state. **`PROPERTY`** for what must happen, such as `\A j \in Jobs : (state[j] = "pending") ~> (state[j] = "done")`. Check it with `SPECIFICATION Spec`. First check it without fairness: it fails if the system can stop doing that step. Then add fairness only on the step that the real system guarantees, for example `Spec == Init /\ [][Next]_vars /\ WF_vars(Dispatch)`. `WF_vars(Next)` is not enough: another step can run forever and starve `Dispatch`. Report the fairness as an assumption.
-- **Deadlock.** A state with no enabled step is reported. When finished is a valid end, add `Done == Finished /\ UNCHANGED vars` to `Next`. `deadlock=False` hides every deadlock, also the real ones.
+- **`INVARIANT`** for what holds in every state. **`PROPERTY`** for what must happen, such as `\A j \in Jobs : (state[j] = "pending") ~> (state[j] = "done")`. Check it with `SPECIFICATION Spec`. Without fairness, a run can stay in any reachable state forever, so a property that still needs a step fails also on a correct model. Add fairness only on the step that the real system guarantees, for example `Spec == Init /\ [][Next]_vars /\ WF_vars(Dispatch)`. Weak fairness forces a step only when it stays enabled, so a step that a crash can interrupt again and again is not forced. `WF_vars(Next)` is not enough: another step can run forever and starve `Dispatch`. Report the fairness as an assumption. To break it on purpose, keep the fairness and change the step, for example so that it can skip a job.
+- **Deadlock.** A state with no enabled step is reported. When finished is a valid end, add `Done == Finished /\ UNCHANGED vars` to `Next`. `deadlock=False` turns off only the deadlock check: a model that stops too early passes if no other check catches it.
 
 ## Example: a lost update
 
@@ -84,7 +84,7 @@ FAILED: invariant NoLostUpdate is violated after 4 steps
 5. Write(w2): pc ...
 ```
 
-Both workers read 0, so the second write also stores 1. The fix in the code is to hold one lock from the read through the write. Model it as one action, in place of `Read`, `Write` and the old `Next`:
+Both workers read 0, so the second write also stores 1. The fix in the code is to hold one lock from the read through the write. Model it as one action, in place of `Read`, `Write` and the old `Next`, and check it with the same `Counter.cfg`:
 
 ```tla
 \* worker.increment() under counter.lock
@@ -104,7 +104,7 @@ Now the check passes for two workers. The split model is the proof that the chec
 | --- | --- |
 | `PASSED` | Every reachable state was checked and no property failed. |
 | `FAILED` | An invariant, a property, an assumption or the deadlock check failed. When there is a counterexample, `story` retells it, `trace` has each state as plain data and `mermaid` draws it. A liveness story ends with `↺`: the cycle that can repeat forever, or the state where the run can stay. |
-| `INCOMPLETE` | The search stopped early. It is not a pass. |
+| `INCOMPLETE` | The search stopped early, for example at `TLCSet("exit", TRUE)`. It is not a pass. |
 | `NOT CHECKED` | No state satisfies the initial conditions. Check `Init` and the configuration. |
 | `ERROR` | The model does not parse or evaluate. Read `message` and `location`. |
 
@@ -120,7 +120,7 @@ Now the check passes for two workers. The split model is the proof that the chec
 | `params` | The arguments of that action, in parameter order, such as `["w1"]` for `Increment(w)` in `\E w \in Workers : Increment(w)`. |
 | `state` | Model variables **after** the step. A variable that you leave out can have any value. |
 
-Log the initial values on line 1 with no action. If line 1 names an action, it is a step, and the checker finds an initial state before it. Each later line is one step. Other keys, such as `seq` or `time`, are ignored. Write a set as an array in any order, a record or function as an object with all keys as strings (add `"...": 0` to let the other keys have any value), and a model value as its name.
+Log the initial values on line 1 with no action. If line 1 names an action, it is a step, and the checker finds an initial state before it. Each later line is one step. Other keys, such as `seq` or `time`, are ignored. Write a set as an array in any order, a record or function as an object with all keys as strings (add `"...": 0` to let the other keys have any value), and a model value as its name. A number must have an integer value to match the model, such as `1` or `1.0`. `trace.schema.json` in the extension package checks the shape of one line, not whether its values match the model.
 
 Call `observe` where the step takes effect, after the change. It writes only when `TLA_TRACE` names a file, and it appends, so start each run with a new file:
 
@@ -131,7 +131,7 @@ def observe(action=None, params=None, **state):
     if path := os.environ.get("TLA_TRACE"):
         with open(path, "a", encoding="utf-8") as f:
             row = {"action": action, "params": params, "state": state}
-            f.write(json.dumps(row, default=list) + "\n")
+            f.write(json.dumps(row, default=list, allow_nan=False) + "\n")
 ```
 
 In another language, append the same JSON object. For the fixed counter: `observe(count=0)` before the workers start, then `observe("Increment", [worker_id], count=counter.get())` after the increment and before the lock is released, with the ids `w1` and `w2`. Run the test with `TLA_TRACE=run.jsonl`, then `await tla.conform("Counter.tla", "run.jsonl")`. A run that logs `count=1` twice fails at line 3. If the logging is correct, the code still loses an update.

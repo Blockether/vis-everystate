@@ -41,12 +41,15 @@ Then run `/reload` in Vis. Vis installs the prebuilt everystate wheel for your p
 
 ## Tools
 
+Create `models/Counter.tla` and `models/Counter.cfg` from the fixed counter in the skill. For
+`models/Three.cfg`, copy `Counter.cfg` and change `Workers` to `{w1, w2, w3}`.
+
 ```python
-await tla.check("models/Counter.tla")                   # verdict, story, trace, Mermaid
-await tla.check("models/Counter.tla", config="models/Counter3.cfg")  # another configuration
-await tla.diagram("models/Workflow.tla", variables=["phase"])        # the state graph as Mermaid
-await tla.conform("models/Counter.tla", "run.jsonl")    # is a recorded run a behaviour of the model?
-await tla.pcal("models/MyAlgorithm.tla")                # translate PlusCal into TLA+ in place
+await tla.check("models/Counter.tla")                          # verdict; story and trace on a failure
+await tla.check("models/Counter.tla", config="models/Three.cfg")  # another configuration
+await tla.diagram("models/Counter.tla", variables=["count"])   # the state graph, one node per count
+await tla.conform("models/Counter.tla", "run.jsonl")           # a run recorded with TLA_TRACE=run.jsonl
+await tla.pcal("models/Algorithm.tla")                         # your PlusCal, translated in place
 ```
 
 Without `config`, `tla.check` uses the `.cfg` with the same base name. `config` can also be the

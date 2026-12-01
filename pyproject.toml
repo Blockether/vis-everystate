@@ -1,6 +1,6 @@
 [project]
 name = "vis-everystate"
-version = "0.2.0"
+version = "0.2.1"
 description = "Check TLA+ designs in process: verdicts, step-by-step stories, Mermaid state diagrams, trace conformance."
 keywords = ["verification"]
 requires-python = ">=3.12"
