@@ -3,8 +3,7 @@
 Ask whether a design can break its promise, and get the exact run that breaks it.
 
 vis-everystate gives the agent in [Vis](https://github.com/Blockether/vis) a TLA+ model checker,
-[everystate](https://github.com/Blockether/everystate), that runs inside the extension process,
-without Java. A TLA+ model describes a system as states and the steps that change them. The agent
+[everystate](https://github.com/Blockether/everystate). The checker does not use Java. A TLA+ model describes a system as states and the steps that change them. The agent
 turns your design into a small model, explores every state it can reach, and retells a failure step by
 step in the terms of your code.
 
@@ -24,13 +23,14 @@ check covers all 4 reachable states and passes. The skill shows this model in fu
 
 ## Install
 
-Requires Vis (`vis-agent`) 0.8.0 or newer and Python 3.12 or newer.
+For the Python runtime, use Vis 0.8.0 or newer and Python 3.12 or newer. For the
+Babashka runtime, use a Vis release with Babashka extension support.
 
 ```bash
 vis-agent extension install Blockether/vis-everystate --trust
 ```
 
-Then run `/reload` in Vis. Vis installs the prebuilt everystate wheel for your platform:
+Then run `/reload` in Vis. The checker uses a prebuilt everystate wheel for your platform:
 
 | Platform | Requirement |
 | --- | --- |
@@ -38,6 +38,19 @@ Then run `/reload` in Vis. Vis installs the prebuilt everystate wheel for your p
 | Linux x86_64 | glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36) |
 | Linux arm64 | glibc 2.35 or later |
 | Windows x64 | Windows 10 or later |
+
+## Runtimes
+
+Vis selects the implementation for the agent runtime. Both implementations have the same four tools.
+
+- **Python:** Run `vis-agent set runtime python`. The Python extension loads the checker in its
+  process.
+- **Babashka:** Put `uv` on `PATH` and run `vis-agent set runtime babashka`. The Babashka extension
+  uses `uv` to set up Python 3.12 and the pinned everystate wheel. The first call can require a
+  download. The checker runs in a separate process. It does not need the Vis Python runtime.
+
+In a Babashka session, call `(tla/check "models/Counter.tla")`. To set options, add a final map.
+For example, call `(tla/diagram "models/Counter.tla" {:variables ["count"]})`.
 
 ## Tools
 
@@ -105,9 +118,12 @@ agree, and the state graphs agree for one and four search threads. On an Apple M
 
 ```bash
 uv sync
-uv run --with pytest pytest tests -q
+VIS_CONTRACT_SCHEMA_DIR=/path/to/vis/packages/vis-contract/resources/vis-contract/schema \
+  uv run --with pytest --with jsonschema pytest tests -q
+(cd babashka && bb test)
 uv run --with ruff ruff format . && uv run --with ruff ruff check .
 ```
 
-The tests run the skill's example through the core API and through the loaded extension. See
-[RELEASING.md](RELEASING.md) to publish a release.
+The tests run the same models through both implementations when `bb` is on `PATH`. Set
+`VIS_CONTRACT_SCHEMA_DIR` to the schema directory in a Vis checkout to check `vis-extension.json`.
+See [RELEASING.md](RELEASING.md) to publish a release.

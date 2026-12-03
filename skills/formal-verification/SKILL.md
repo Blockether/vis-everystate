@@ -7,6 +7,10 @@ description: "Check a design with TLA+ in Vis. Find lost updates, duplicate effe
 
 A model checker explores every state that a model can reach. Use it when the question is: **can these steps happen in an order that breaks a promise?** Tests rarely find these bugs, because they need an unlucky order.
 
+Use `await tla.check("Model.tla")` in Python or `(tla/check "Model.tla")` in Babashka.
+The examples below use Python syntax. In Babashka, put optional arguments in a final map.
+For example, use `(tla/conform "Model.tla" "run.jsonl" {:hidden 1})`.
+
 ## Method
 
 1. **Name the promise.** One sentence that must always hold ("each increment counts once") or must eventually happen ("each job finishes").

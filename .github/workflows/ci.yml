@@ -33,8 +33,15 @@ jobs:
         run: uv run --with ruff ruff format --check .
       - name: Lint
         run: uv run --with ruff ruff check .
-      - name: Run the tests
-        run: uv run --with pytest pytest tests -q
+      - name: Install Babashka
+        if: runner.os == 'macOS'
+        run: brew install babashka
+      - name: Run Babashka tests
+        if: runner.os == 'macOS'
+        working-directory: babashka
+        run: bb test
+      - name: Run Python and runtime parity tests
+        run: uv run --with pytest --with jsonschema pytest tests -q
 
   versions:
     name: One version everywhere
