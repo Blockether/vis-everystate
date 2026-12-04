@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from blockether import vis
+from blockether.vis import _extension_bindings
 from blockether.vis._declare import discover
 from blockether.vis._records import callback_result
 
@@ -287,12 +288,21 @@ def load_tools():
     spec = importlib.util.spec_from_file_location("tla_extension", path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
+    binding = _extension_bindings.PackageBindings(
+        json.loads((path.parent / "vis-extension.json").read_text())
+    )
+    token = _extension_bindings.current.set(binding)
     try:
         spec.loader.exec_module(module)
-        declaration = discover(module).to_declaration()
+        discover(module).to_declaration()
     finally:
+        _extension_bindings.current.reset(token)
         del sys.modules[spec.name]
-    return {item["name"]: wire(item["fn"]) for item in declaration["symbols"][0]["methods"]}
+    return {
+        key.removeprefix("tool:tla."): wire(fn)
+        for key, fn in binding.callbacks.items()
+        if key.startswith("tool:tla.")
+    }
 
 
 def test_the_loaded_extension_works_from_the_workspace():
@@ -313,4 +323,4 @@ def test_the_loaded_extension_works_from_the_workspace():
         assert tools["diagram"]("models/Counter.tla").complete
         (root / "Inc.tla").write_text(PLUSCAL)
         assert tools["pcal"]("Inc.tla").ok
-        assert tools["check"]("Inc.tla", "SPECIFICATION Spec\n", deadlock=False).passed
+        assert tools["check"]("Inc.tla", config="SPECIFICATION Spec\n", deadlock=False).passed

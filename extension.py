@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Annotated
 
 from blockether import vis
 from blockether.vis import activity
@@ -57,19 +56,16 @@ def _conform_activity(*, phase, result, **_):
     )
 
 
-PROMPT = """\
-Use `tla` to check a design with TLA+ (everystate, in process, no Java). Ask: can these steps happen in an order that breaks a promise?
+PROMPT = """Use `tla` to check a design with TLA+ (everystate, in process, no Java). Ask: can these steps happen in an order that breaks a promise?
 Write the model, then `tla.check(spec)` (the `.cfg` with the same name is the default). Retell a failure from `story` in the terms of the code. Make one mutant fail on the same promise before you trust a pass.
-Read the `formal-verification` skill before the first model of a session.
-"""
+Read the `formal-verification` skill before the first model of a session."""
 
-ext = vis.Extension(
-    name="vis-everystate",
-    description="Check TLA+ designs in process: verdicts, step-by-step stories, Mermaid state diagrams, trace conformance.",
-    version="0.2.3",
-    alias="tla",
-    prompt=PROMPT,
-)
+ext = vis.Extension()
+
+
+@ext.callback("prompt")
+def _prompt(_env):
+    return PROMPT.strip()
 
 
 class Tla:
@@ -80,26 +76,16 @@ class Tla:
     that does not parse returns a verdict with status "setup-error" and the message.
     """
 
-    @ext.method(
-        tag="verification",
-        activity=activity.Activity(label="Model check", render=_check_activity),
-    )
+    @ext.method(activity=activity.Activity(render=_check_activity))
     def check(
         self,
         spec: str,
         config: str | None = None,
         *,
-        deadlock: Annotated[bool, "Report a state where no step is enabled"] = True,
-        workers: Annotated[int | None, "Search threads; None uses one per core"] = None,
-        diagram: Annotated[bool, "Draw the counterexample as Mermaid"] = True,
+        deadlock: bool = True,
+        workers: int | None = None,
+        diagram: bool = True,
     ) -> Verdict:
-        """Explore every reachable state of `spec` and check its invariants and properties.
-
-        `passed` is True only when the search covered every state and found an initial
-        state. On a failure, `story` retells the counterexample one step per line with the
-        variables that changed, `trace` holds every state as plain data (sets and sequences
-        as lists), and `mermaid` draws it. Use `tla.diagram` for the whole state graph.
-        """
         return core.check(
             _path(spec),
             _config(config),
@@ -108,21 +94,16 @@ class Tla:
             diagram=diagram,
         )
 
-    @ext.method(activity=activity.Activity(label="State diagram", render=_diagram_activity))
+    @ext.method(activity=activity.Activity(render=_diagram_activity))
     def diagram(
         self,
         spec: str,
         config: str | None = None,
         *,
-        variables: Annotated[list[str] | None, "Group states by these variables"] = None,
+        variables: list[str] | None = None,
         max_nodes: int = 60,
-        direction: Annotated[str, '"LR" or "TB"'] = "LR",
+        direction: str = "LR",
     ) -> Diagram:
-        """Draw the reachable state graph of `spec` as a Mermaid state diagram.
-
-        Use it to review a workflow with the people who own it. For a large model, give
-        `variables` (for example `["phase"]`) to draw one node per value combination.
-        """
         return core.diagram(
             _path(spec),
             _config(config),
@@ -131,32 +112,21 @@ class Tla:
             direction=direction,
         )
 
-    @ext.method(
-        tag="verification",
-        activity=activity.Activity(label="Trace conformance", render=_conform_activity),
-    )
+    @ext.method(activity=activity.Activity(render=_conform_activity))
     def conform(
         self,
         spec: str,
-        trace: Annotated[str | list[dict], "A .jsonl path, its text, or a list of observations"],
+        trace: str | list[dict],
         config: str | None = None,
         *,
-        hidden: Annotated[int, "Hidden steps allowed between two observations"] = 0,
-        stutter: Annotated[bool, "Allow observations that repeat the state"] = False,
+        hidden: int = 0,
+        stutter: bool = False,
     ) -> Conformance:
-        """Check that a recorded run of the real system is a behaviour of the model.
-
-        The first line is the initial state. Each next line is one step:
-        `{"action": "Name", "state": {...}}` with the values after the step. Variables
-        that a line omits are not constrained. `failed_line` names the first mismatch.
-        """
         if isinstance(trace, str) and "\n" not in trace and trace.endswith((".jsonl", ".json")):
             trace = str(_path(trace))
         return core.conform(_path(spec), trace, _config(config), hidden=hidden, stutter=stutter)
 
-    @ext.method(tag="mutation", activity=activity.Activity(label="Translate PlusCal"))
     def pcal(self, spec: str, *, write: bool = True) -> Translation:
-        """Translate the PlusCal algorithm in `spec` into TLA+ and update the file when `write`."""
         return core.pcal(_path(spec), write=write)
 
 

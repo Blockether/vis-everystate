@@ -22,7 +22,7 @@ def package_result(result):
     return {**result, "$defs": CONTRACT["$defs"]}
 
 
-TOOLS = {tool["id"]: tool for tool in CONTRACT["tools"]}
+TOOLS = {tool["id"]: tool for tool in CONTRACT["groups"][0]["methods"]}
 
 
 def test_contract_matches_python_declaration():
