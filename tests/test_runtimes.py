@@ -15,6 +15,13 @@ from test_vis_everystate import COUNTER, COUNTER_CFG, PLUSCAL, fixed, load_tools
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = json.loads((ROOT / "vis-extension.json").read_text(encoding="utf-8"))
+
+
+def package_result(result):
+    """Give the result validator the package definitions."""
+    return {**result, "$defs": CONTRACT["$defs"]}
+
+
 TOOLS = {tool["id"]: tool for tool in CONTRACT["tools"]}
 
 
@@ -124,7 +131,7 @@ def test_babashka_and_python_return_the_same_json():
         assert len(bb_results) == len(python_results) == len(cases)
         for index, (c, a, b) in enumerate(zip(cases, python_results, bb_results, strict=True)):
             if index != len(cases) - 1:
-                schema = Draft202012Validator(TOOLS[c["tool"]]["result"])
+                schema = Draft202012Validator(package_result(TOOLS[c["tool"]]["result"]))
                 for result in (a, b):
                     schema.validate(result["value"])
                     comparable(result["value"])
