@@ -6,7 +6,6 @@
   "category": "tools",
   "alias": "tla",
   "settings": [],
-  "env": [],
   "skills": [
     {
       "path": "skills/formal-verification",
